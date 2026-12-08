@@ -6,6 +6,10 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# stdio servers start with the mcp SDK's minimal environment. Node reads its OpenSSL setup,
+# such as FIPS mode, only from these variables, so a Node server would silently run without it.
+INHERITED_ENV_KEYS = ("NODE_OPTIONS", "OPENSSL_MODULES")
+
 
 class McpServer:
     """Model representing an MCP server configuration."""
@@ -22,7 +26,7 @@ class McpServer:
         self.command: str = str(server_config.get("command"))
         self.args = server_config.get("args", [])
         self.env = server_config.get("env", {})
-        for key in list(self.env.keys()):
+        for key in [*self.env, *INHERITED_ENV_KEYS]:
             if key in os.environ:
                 self.env[key] = os.environ[key]
 
