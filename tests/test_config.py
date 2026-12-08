@@ -8,7 +8,9 @@ import pytest
 from uipath_mcp._cli._utils._config import McpConfig, McpServer
 
 
-def test_server_defaults():
+def test_server_defaults(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("NODE_OPTIONS", raising=False)
+    monkeypatch.delenv("OPENSSL_MODULES", raising=False)
     s = McpServer("svc", {})
     assert s.name == "svc"
     assert s.type is None
@@ -47,6 +49,27 @@ def test_server_env_overlay_from_os(monkeypatch: pytest.MonkeyPatch):
     s = McpServer("svc", {"env": {"FOO": "default", "BAR": "keep"}})
     assert s.env["FOO"] == "from-env"
     assert s.env["BAR"] == "keep"
+
+
+def test_server_env_inherits_node_openssl_settings(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("NODE_OPTIONS", "--force-fips")
+    monkeypatch.setenv("OPENSSL_MODULES", "/opt/ossl-modules")
+    monkeypatch.setenv("UIPATH_ACCESS_TOKEN", "secret")
+    s = McpServer(
+        "svc", {"env": {"NODE_OPTIONS": "--max-old-space-size=512", "BAR": "keep"}}
+    )
+    assert s.env == {
+        "NODE_OPTIONS": "--force-fips",
+        "OPENSSL_MODULES": "/opt/ossl-modules",
+        "BAR": "keep",
+    }
+
+
+def test_server_env_without_node_openssl_settings(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.delenv("NODE_OPTIONS", raising=False)
+    monkeypatch.delenv("OPENSSL_MODULES", raising=False)
+    s = McpServer("svc", {"env": {"BAR": "keep"}})
+    assert s.env == {"BAR": "keep"}
 
 
 def test_validate_server_name_ok():
